@@ -190,6 +190,9 @@ class Txn with _$Txn {
     @Default(0) int grandTotalPaise,
     // settlement (sale/purchase/CN/DN)
     @Default(0) int amountSettledPaise,
+    // Portion of amountSettled collected at creation time (cash sale);
+    // the rest arrives via payment allocations.
+    @Default(0) int receivedNowPaise,
     @Default('unpaid') String status, // unpaid|partial|paid|open|closed
     // payment fields
     @Default('') String accountId,
@@ -263,6 +266,7 @@ class Txn with _$Txn {
         roundOffPaise: (map['roundOff'] as num?)?.toInt() ?? 0,
         grandTotalPaise: (map['grandTotal'] as num?)?.toInt() ?? 0,
         amountSettledPaise: (map['amountSettled'] as num?)?.toInt() ?? 0,
+        receivedNowPaise: (map['receivedNow'] as num?)?.toInt() ?? 0,
         status: (map['status'] as String?) ?? 'unpaid',
         accountId: (map['accountId'] as String?) ?? '',
         mode: map['mode'] != null
@@ -331,6 +335,7 @@ class Txn with _$Txn {
         'roundOff': roundOffPaise,
         'grandTotal': grandTotalPaise,
         'amountSettled': amountSettledPaise,
+        'receivedNow': receivedNowPaise,
         'status': status,
         'accountId': accountId,
         'mode': mode?.name,

@@ -1063,7 +1063,10 @@ mixin _$Txn {
   int get roundOffPaise => throw _privateConstructorUsedError;
   int get grandTotalPaise =>
       throw _privateConstructorUsedError; // settlement (sale/purchase/CN/DN)
-  int get amountSettledPaise => throw _privateConstructorUsedError;
+  int get amountSettledPaise =>
+      throw _privateConstructorUsedError; // Portion of amountSettled collected at creation time (cash sale);
+// the rest arrives via payment allocations.
+  int get receivedNowPaise => throw _privateConstructorUsedError;
   String get status =>
       throw _privateConstructorUsedError; // unpaid|partial|paid|open|closed
 // payment fields
@@ -1133,6 +1136,7 @@ abstract class $TxnCopyWith<$Res> {
       int roundOffPaise,
       int grandTotalPaise,
       int amountSettledPaise,
+      int receivedNowPaise,
       String status,
       String accountId,
       PaymentMode? mode,
@@ -1202,6 +1206,7 @@ class _$TxnCopyWithImpl<$Res, $Val extends Txn> implements $TxnCopyWith<$Res> {
     Object? roundOffPaise = null,
     Object? grandTotalPaise = null,
     Object? amountSettledPaise = null,
+    Object? receivedNowPaise = null,
     Object? status = null,
     Object? accountId = null,
     Object? mode = freezed,
@@ -1326,6 +1331,10 @@ class _$TxnCopyWithImpl<$Res, $Val extends Txn> implements $TxnCopyWith<$Res> {
       amountSettledPaise: null == amountSettledPaise
           ? _value.amountSettledPaise
           : amountSettledPaise // ignore: cast_nullable_to_non_nullable
+              as int,
+      receivedNowPaise: null == receivedNowPaise
+          ? _value.receivedNowPaise
+          : receivedNowPaise // ignore: cast_nullable_to_non_nullable
               as int,
       status: null == status
           ? _value.status
@@ -1480,6 +1489,7 @@ abstract class _$$TxnImplCopyWith<$Res> implements $TxnCopyWith<$Res> {
       int roundOffPaise,
       int grandTotalPaise,
       int amountSettledPaise,
+      int receivedNowPaise,
       String status,
       String accountId,
       PaymentMode? mode,
@@ -1547,6 +1557,7 @@ class __$$TxnImplCopyWithImpl<$Res> extends _$TxnCopyWithImpl<$Res, _$TxnImpl>
     Object? roundOffPaise = null,
     Object? grandTotalPaise = null,
     Object? amountSettledPaise = null,
+    Object? receivedNowPaise = null,
     Object? status = null,
     Object? accountId = null,
     Object? mode = freezed,
@@ -1671,6 +1682,10 @@ class __$$TxnImplCopyWithImpl<$Res> extends _$TxnCopyWithImpl<$Res, _$TxnImpl>
       amountSettledPaise: null == amountSettledPaise
           ? _value.amountSettledPaise
           : amountSettledPaise // ignore: cast_nullable_to_non_nullable
+              as int,
+      receivedNowPaise: null == receivedNowPaise
+          ? _value.receivedNowPaise
+          : receivedNowPaise // ignore: cast_nullable_to_non_nullable
               as int,
       status: null == status
           ? _value.status
@@ -1812,6 +1827,7 @@ class _$TxnImpl extends _Txn {
       this.roundOffPaise = 0,
       this.grandTotalPaise = 0,
       this.amountSettledPaise = 0,
+      this.receivedNowPaise = 0,
       this.status = 'unpaid',
       this.accountId = '',
       this.mode,
@@ -1924,6 +1940,11 @@ class _$TxnImpl extends _Txn {
   @override
   @JsonKey()
   final int amountSettledPaise;
+// Portion of amountSettled collected at creation time (cash sale);
+// the rest arrives via payment allocations.
+  @override
+  @JsonKey()
+  final int receivedNowPaise;
   @override
   @JsonKey()
   final String status;
@@ -2016,7 +2037,7 @@ class _$TxnImpl extends _Txn {
 
   @override
   String toString() {
-    return 'Txn(id: $id, type: $type, number: $number, numberPrefix: $numberPrefix, fy: $fy, numberProvisional: $numberProvisional, date: $date, dueDate: $dueDate, partyId: $partyId, partySnapshot: $partySnapshot, placeOfSupply: $placeOfSupply, isInterState: $isInterState, reverseCharge: $reverseCharge, lines: $lines, taxSummary: $taxSummary, subtotalPaise: $subtotalPaise, itemDiscountPaise: $itemDiscountPaise, billDiscountPct: $billDiscountPct, billDiscountPaise: $billDiscountPaise, taxableTotalPaise: $taxableTotalPaise, taxTotalPaise: $taxTotalPaise, roundOffPaise: $roundOffPaise, grandTotalPaise: $grandTotalPaise, amountSettledPaise: $amountSettledPaise, status: $status, accountId: $accountId, mode: $mode, refNumber: $refNumber, chequeNo: $chequeNo, chequeDate: $chequeDate, chequeStatus: $chequeStatus, chequeDepositDate: $chequeDepositDate, allocations: $allocations, discountGivenPaise: $discountGivenPaise, expenseCategoryId: $expenseCategoryId, expenseCategoryName: $expenseCategoryName, fromAccountId: $fromAccountId, toAccountId: $toAccountId, sourceTxnId: $sourceTxnId, sourceTxnType: $sourceTxnType, convertedToTxnId: $convertedToTxnId, ewayBillNo: $ewayBillNo, vehicleNo: $vehicleNo, transporterName: $transporterName, description: $description, poNumber: $poNumber, poDate: $poDate, loyaltyPointsEarned: $loyaltyPointsEarned, loyaltyPointsRedeemed: $loyaltyPointsRedeemed, createdBy: $createdBy, isDeleted: $isDeleted)';
+    return 'Txn(id: $id, type: $type, number: $number, numberPrefix: $numberPrefix, fy: $fy, numberProvisional: $numberProvisional, date: $date, dueDate: $dueDate, partyId: $partyId, partySnapshot: $partySnapshot, placeOfSupply: $placeOfSupply, isInterState: $isInterState, reverseCharge: $reverseCharge, lines: $lines, taxSummary: $taxSummary, subtotalPaise: $subtotalPaise, itemDiscountPaise: $itemDiscountPaise, billDiscountPct: $billDiscountPct, billDiscountPaise: $billDiscountPaise, taxableTotalPaise: $taxableTotalPaise, taxTotalPaise: $taxTotalPaise, roundOffPaise: $roundOffPaise, grandTotalPaise: $grandTotalPaise, amountSettledPaise: $amountSettledPaise, receivedNowPaise: $receivedNowPaise, status: $status, accountId: $accountId, mode: $mode, refNumber: $refNumber, chequeNo: $chequeNo, chequeDate: $chequeDate, chequeStatus: $chequeStatus, chequeDepositDate: $chequeDepositDate, allocations: $allocations, discountGivenPaise: $discountGivenPaise, expenseCategoryId: $expenseCategoryId, expenseCategoryName: $expenseCategoryName, fromAccountId: $fromAccountId, toAccountId: $toAccountId, sourceTxnId: $sourceTxnId, sourceTxnType: $sourceTxnType, convertedToTxnId: $convertedToTxnId, ewayBillNo: $ewayBillNo, vehicleNo: $vehicleNo, transporterName: $transporterName, description: $description, poNumber: $poNumber, poDate: $poDate, loyaltyPointsEarned: $loyaltyPointsEarned, loyaltyPointsRedeemed: $loyaltyPointsRedeemed, createdBy: $createdBy, isDeleted: $isDeleted)';
   }
 
   @override
@@ -2064,6 +2085,8 @@ class _$TxnImpl extends _Txn {
                 other.grandTotalPaise == grandTotalPaise) &&
             (identical(other.amountSettledPaise, amountSettledPaise) ||
                 other.amountSettledPaise == amountSettledPaise) &&
+            (identical(other.receivedNowPaise, receivedNowPaise) ||
+                other.receivedNowPaise == receivedNowPaise) &&
             (identical(other.status, status) || other.status == status) &&
             (identical(other.accountId, accountId) ||
                 other.accountId == accountId) &&
@@ -2144,6 +2167,7 @@ class _$TxnImpl extends _Txn {
         roundOffPaise,
         grandTotalPaise,
         amountSettledPaise,
+        receivedNowPaise,
         status,
         accountId,
         mode,
@@ -2208,6 +2232,7 @@ abstract class _Txn extends Txn {
       final int roundOffPaise,
       final int grandTotalPaise,
       final int amountSettledPaise,
+      final int receivedNowPaise,
       final String status,
       final String accountId,
       final PaymentMode? mode,
@@ -2284,7 +2309,10 @@ abstract class _Txn extends Txn {
   @override
   int get grandTotalPaise; // settlement (sale/purchase/CN/DN)
   @override
-  int get amountSettledPaise;
+  int get amountSettledPaise; // Portion of amountSettled collected at creation time (cash sale);
+// the rest arrives via payment allocations.
+  @override
+  int get receivedNowPaise;
   @override
   String get status; // unpaid|partial|paid|open|closed
 // payment fields

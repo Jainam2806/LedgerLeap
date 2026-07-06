@@ -1,46 +1,23 @@
 ﻿
 Running Gradle task 'assembleDebug'...                          
-flutter : 
+Warning: The plugin flutter_plugin_android_lifecycle requires Android SDK version 35 or higher.
+For more information about build configuration, see https://flutter.dev/to/review-gradle-config.
+flutter : Your project is configured to compile against Android SDK 34, but the following plugin(s) require to be compiled against a higher Android SDK 
+version:
 At line:1 char:112
 + ... v:ANDROID_HOME = "C:\Android"; flutter build apk --debug 2>&1 | Out-F ...
 +                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + CategoryInfo          : NotSpecified: (Your project is...id SDK version::String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
  
-FAILURE: Build completed with 2 failures.
+- flutter_plugin_android_lifecycle compiles against Android SDK 35
+Fix this issue by compiling against the highest Android SDK version (they are backward compatible).
+Add the following to C:\Users\Admin\Desktop\vyapar\android\app\build.gradle:
 
-1: Task failed with an exception.
------------
-* Where:
-Build file 'C:\Users\Admin\Desktop\vyapar\android\build.gradle' line: 41
+    android {
+        compileSdk = 35
+        ...
+    }
 
-* What went wrong:
-A problem occurred evaluating root project 'android'.
-> Cannot run Project.afterEvaluate(Closure) when the project is already evaluated.
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights.
-> Get more help at https://help.gradle.org.
-==============================================================================
-
-2: Task failed with an exception.
------------
-* Where:
-Build file 'C:\Users\Admin\Desktop\vyapar\android\build.gradle' line: 41
-
-* What went wrong:
-A problem occurred evaluating root project 'android'.
-> Cannot run Project.afterEvaluate(Closure) when the project is already evaluated.
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights.
-> Get more help at https://help.gradle.org.
-==============================================================================
-
-BUILD FAILED in 2s
-Running Gradle task 'assembleDebug'...                              3.5s
-Gradle task assembleDebug failed with exit code 1
+Running Gradle task 'assembleDebug'...                            216.7s
+√ Built build\app\outputs\flutter-apk\app-debug.apk

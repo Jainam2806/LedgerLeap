@@ -75,14 +75,14 @@ void main() {
     });
 
     test('Firm + settings', () {
-      final firm = Firm(
+      const firm = Firm(
         id: 'f1',
         name: 'LedgerLeap Demo Store',
         legalName: 'Demo Retail Pvt Ltd',
         gstin: '27AAPFU0939F1ZV',
         pan: 'AAPFU0939F',
-        address: const Address(city: 'Mumbai', stateCode: '27'),
-        settings: const FirmSettings(
+        address: Address(city: 'Mumbai', stateCode: '27'),
+        settings: FirmSettings(
           invoicePrefixes: {'sale': 'INV-'},
           roundOffEnabled: true,
           upiId: 'demo@upi',

@@ -36,18 +36,27 @@ subprojects { project ->
 }
 
 // Keep Java and Kotlin compilation on the same JVM target in every module;
-// old plugins otherwise mix 1.8 (javac) with 17 (kotlinc) and fail.
+// plugin modules otherwise mix javac targets (1.8/11) with kotlinc 17 and
+// fail JVM-target validation. Must run after each module's own build script
+// so our values win.
 subprojects { project ->
-    project.afterEvaluate {
+    def alignJvmTargets = {
         if (project.hasProperty('android')) {
             project.android.compileOptions {
                 sourceCompatibility JavaVersion.VERSION_17
                 targetCompatibility JavaVersion.VERSION_17
             }
         }
-        project.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-            kotlinOptions.jvmTarget = "17"
+        project.tasks.matching {
+            it.name.startsWith("compile") && it.name.endsWith("Kotlin")
+        }.configureEach { task ->
+            task.kotlinOptions.jvmTarget = "17"
         }
+    }
+    if (project.state.executed) {
+        alignJvmTargets()
+    } else {
+        project.afterEvaluate { alignJvmTargets() }
     }
 }
 
