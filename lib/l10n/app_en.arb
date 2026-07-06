@@ -1,0 +1,10 @@
+{
+  "@@locale": "en",
+  "appTitle": "LedgerLeap",
+  "tabDashboard": "Dashboard",
+  "tabParties": "Parties",
+  "tabNewTxn": "New",
+  "tabItems": "Items",
+  "tabMenu": "Menu",
+  "comingSoon": "Coming soon"
+}
