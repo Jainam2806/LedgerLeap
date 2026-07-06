@@ -13,6 +13,44 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// AGP 8 requires every module to declare a namespace. Some older Flutter
+// plugins (e.g. print_bluetooth_thermal 1.1.0) predate this; derive their
+// namespace from the package attribute in their AndroidManifest.xml.
+subprojects { project ->
+    project.plugins.whenPluginAdded { plugin ->
+        if (plugin.class.name == "com.android.build.gradle.LibraryPlugin") {
+            project.android {
+                if (namespace == null) {
+                    def manifestFile = project.file("src/main/AndroidManifest.xml")
+                    if (manifestFile.exists()) {
+                        def parsed = new groovy.xml.XmlSlurper().parse(manifestFile)
+                        def pkg = parsed.@package.text()
+                        if (pkg) {
+                            namespace = pkg
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Keep Java and Kotlin compilation on the same JVM target in every module;
+// old plugins otherwise mix 1.8 (javac) with 17 (kotlinc) and fail.
+subprojects { project ->
+    project.afterEvaluate {
+        if (project.hasProperty('android')) {
+            project.android.compileOptions {
+                sourceCompatibility JavaVersion.VERSION_17
+                targetCompatibility JavaVersion.VERSION_17
+            }
+        }
+        project.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+            kotlinOptions.jvmTarget = "17"
+        }
+    }
+}
+
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }
