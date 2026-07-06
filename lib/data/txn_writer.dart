@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 
 import '../domain/engine/ledger/txn_effects.dart';
 import '../domain/models/txn.dart';
-import '../domain/models/txn_type.dart';
 import 'firestore_paths.dart';
 
 /// The single choke point through which every transaction mutation flows.
@@ -147,7 +146,7 @@ class TxnWriter {
       final targetRef = _db.doc(FsPaths.txn(firmId, entry.key));
       final snap = await targetRef.get();
       if (!snap.exists) continue;
-      final data = snap.data()! as Map<String, dynamic>;
+      final data = snap.data()!;
       final grandTotal = (data['grandTotal'] as num?)?.toInt() ?? 0;
       final settled =
           ((data['amountSettled'] as num?)?.toInt() ?? 0) + entry.value;
@@ -210,9 +209,7 @@ class TxnWriter {
             FsPaths.counter(firmId, '${txn.type.id}_${txn.fy}'));
         final snap = await counterRef.get();
         final current = snap.exists
-            ? ((snap.data()! as Map<String, dynamic>)['next'] as num?)
-                    ?.toInt() ??
-                1
+            ? ((snap.data()!)['next'] as num?)?.toInt() ?? 1
             : 1;
         if (numeric >= current) {
           batch.set(counterRef, {'next': numeric + 1}, SetOptions(merge: true));
