@@ -64,16 +64,17 @@ Mark each row ✅ pass / ❌ fail / ⏭️ skipped (note why) as you go.
 ## POS / quick sale
 - [ ] Open Quick Sale, tap several items into the cart, confirm the running
       total matches item prices + GST
-- [ ] Scan a barcode with the camera (real device, real barcode) and confirm
+- [x] Scan a barcode with the camera (real device, real barcode) and confirm
       the matching item is added to the cart
-- [ ] Scan a barcode with no matching item; confirm a clear "not found" message
+- [x] Scan a barcode with no matching item; confirm a clear "not found" message
 - [ ] Charge the cart; confirm a fully-paid sale invoice is created and stock
       dropped correctly
 
 ## PDF / printing
-- [ ] Open a sale invoice → Share/print → Preview & print; confirm the PDF
+- [x] Open a sale invoice → Share/print → Preview & print; confirm the PDF
       renders correctly (logo if set, party details, line items, tax
-      summary, amount in words, terms)
+      summary, amount in words, terms) — verified via Android's print
+      preview + "Save as PDF" virtual printer (real printer not available)
 - [ ] Switch template (Classic ↔ Modern) in Firm Settings; regenerate the
       PDF and confirm the layout changes
 - [ ] Share the PDF via WhatsApp (or any share target) and confirm it opens

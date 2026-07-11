@@ -168,6 +168,45 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     }
   }
 
+  Future<void> _delete() async {
+    final firmId = ref.read(effectiveFirmIdProvider);
+    if (firmId == null || widget.existing == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete ${widget.existing!.name}?'),
+        content: const Text(
+            'This item will no longer appear in pickers, but past '
+            'invoices that reference it are unaffected.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(itemRepoProvider)
+          .softDelete(firmId, widget.existing!.id);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Could not delete. Please try again.';
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isProduct = _type == ItemType.product;
@@ -175,6 +214,11 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit item' : 'New item'),
         actions: [
+          if (_isEdit)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _saving ? null : _delete,
+            ),
           TextButton(
             onPressed: _saving ? null : _submit,
             child: _saving

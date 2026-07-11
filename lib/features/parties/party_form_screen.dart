@@ -131,12 +131,56 @@ class _PartyFormScreenState extends ConsumerState<PartyFormScreen> {
     }
   }
 
+  Future<void> _delete() async {
+    final firmId = ref.read(effectiveFirmIdProvider);
+    if (firmId == null || widget.existing == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete ${widget.existing!.name}?'),
+        content: const Text(
+            'This party will no longer appear in pickers, but past '
+            'invoices that reference it are unaffected.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(partyRepoProvider)
+          .softDelete(firmId, widget.existing!.id);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Could not delete. Please try again.';
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit party' : 'New party'),
         actions: [
+          if (_isEdit)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _saving ? null : _delete,
+            ),
           TextButton(
             onPressed: _saving ? null : _submit,
             child: _saving
@@ -220,11 +264,15 @@ class _PartyFormScreenState extends ConsumerState<PartyFormScreen> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _stateCode,
+              isExpanded: true,
               decoration:
                   const InputDecoration(labelText: 'State (for GST)'),
               items: [
                 for (final e in StateCodes.entries)
-                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  DropdownMenuItem(
+                    value: e.key,
+                    child: Text(e.value, overflow: TextOverflow.ellipsis),
+                  ),
               ],
               onChanged: (v) => setState(() => _stateCode = v),
               validator: (v) => v == null ? 'Select a state' : null,

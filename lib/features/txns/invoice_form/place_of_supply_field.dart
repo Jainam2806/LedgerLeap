@@ -17,10 +17,14 @@ class PlaceOfSupplyField extends StatelessWidget {
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
       value: value != null && StateCodes.isValid(value!) ? value : null,
+      isExpanded: true,
       decoration: const InputDecoration(labelText: 'Place of supply'),
       items: [
         for (final e in StateCodes.entries)
-          DropdownMenuItem(value: e.key, child: Text(e.value)),
+          DropdownMenuItem(
+            value: e.key,
+            child: Text(e.value, overflow: TextOverflow.ellipsis),
+          ),
       ],
       onChanged: onChanged,
     );

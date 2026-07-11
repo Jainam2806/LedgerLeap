@@ -127,12 +127,17 @@ class _CreateFirmScreenState extends ConsumerState<CreateFirmScreen> {
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       value: _stateCode,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'State (for GST calculation)',
                       ),
                       items: [
                         for (final e in StateCodes.entries)
-                          DropdownMenuItem(value: e.key, child: Text(e.value)),
+                          DropdownMenuItem(
+                            value: e.key,
+                            child: Text(e.value,
+                                overflow: TextOverflow.ellipsis),
+                          ),
                       ],
                       onChanged: (v) => setState(() => _stateCode = v),
                       validator: (v) => v == null ? 'Select a state' : null,

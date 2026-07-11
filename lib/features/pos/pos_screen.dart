@@ -198,10 +198,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                           ? Theme.of(context).colorScheme.primaryContainer
                           : null,
                       child: InkWell(
-                        onTap: () => setState(
-                            () => _cartQty[item.id] = qty + 1),
-                        onLongPress: qty > 0
-                            ? () => setState(() => _cartQty[item.id] = qty - 1)
+                        onTap: qty == 0
+                            ? () => setState(() => _cartQty[item.id] = 1)
                             : null,
                         child: Padding(
                           padding: const EdgeInsets.all(8),
@@ -216,9 +214,40 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                 children: [
                                   Text(Money(item.salePricePaise).plain),
                                   if (qty > 0)
-                                    Chip(
-                                      label: Text('$qty'),
-                                      visualDensity: VisualDensity.compact,
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          icon: Icon(qty == 1
+                                              ? Icons.delete_outline
+                                              : Icons.remove_circle_outline),
+                                          iconSize: 20,
+                                          visualDensity: VisualDensity.compact,
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(),
+                                          onPressed: () => setState(() {
+                                            if (qty <= 1) {
+                                              _cartQty.remove(item.id);
+                                            } else {
+                                              _cartQty[item.id] = qty - 1;
+                                            }
+                                          }),
+                                        ),
+                                        Text('$qty',
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.bold)),
+                                        IconButton(
+                                          icon: const Icon(
+                                              Icons.add_circle_outline),
+                                          iconSize: 20,
+                                          visualDensity: VisualDensity.compact,
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(),
+                                          onPressed: () => setState(
+                                              () => _cartQty[item.id] =
+                                                  qty + 1),
+                                        ),
+                                      ],
                                     ),
                                 ],
                               ),

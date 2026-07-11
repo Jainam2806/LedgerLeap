@@ -30,12 +30,24 @@ Stream<T> withPermissionRetry<T>(
   Stream<T> Function() openStream, {
   int maxAttempts = 6,
   Duration initialDelay = const Duration(milliseconds: 250),
+  Duration firstConnectTimeout = const Duration(seconds: 20),
 }) {
   late StreamController<T> controller;
   StreamSubscription<T>? upstreamSub;
   Timer? retryTimer;
+  Timer? connectTimeoutTimer;
   var attempt = 0;
   var cancelled = false;
+  // Whether this stream has EVER produced a value or a terminal error.
+  // Once true, the connect-timeout no longer applies — a long-lived
+  // Firestore listener can legitimately go quiet for a while when nothing
+  // changes, and that must not be mistaken for a stuck connection.
+  var everSettled = false;
+
+  void clearConnectTimeout() {
+    connectTimeoutTimer?.cancel();
+    connectTimeoutTimer = null;
+  }
 
   void startListening() {
     attempt++;
@@ -44,34 +56,76 @@ Stream<T> withPermissionRetry<T>(
     // `onError`. If a retry got scheduled, that `onDone` must NOT close the
     // outer controller — it needs to stay open for the retried listener.
     var retryScheduled = false;
-    upstreamSub = openStream().listen(
-      (event) {
-        attempt = 0; // a successful event means the race has resolved.
-        controller.add(event);
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        if (cancelled) return;
-        final isRetryablePermissionRace = error is FirebaseException &&
-            error.code == 'permission-denied' &&
-            attempt < maxAttempts;
-        if (isRetryablePermissionRace) {
-          retryScheduled = true;
-          // attempt can be 0 here (a value reset it earlier in this same
-          // subscription before this later error arrived) — clamp so the
-          // shift exponent never goes negative.
-          final exponent = attempt > 0 ? attempt - 1 : 0;
-          final delay = initialDelay * (1 << exponent);
-          retryTimer = Timer(delay, () {
-            if (!cancelled) startListening();
-          });
-        } else {
-          controller.addError(error, stackTrace);
-        }
-      },
-      onDone: () {
-        if (!cancelled && !retryScheduled) controller.close();
-      },
-    );
+
+    void handleError(Object error, StackTrace stackTrace) {
+      if (cancelled) return;
+      final isRetryablePermissionRace = error is FirebaseException &&
+          error.code == 'permission-denied' &&
+          attempt < maxAttempts;
+      if (isRetryablePermissionRace) {
+        retryScheduled = true;
+        // attempt can be 0 here (a value reset it earlier in this same
+        // subscription before this later error arrived) — clamp so the
+        // shift exponent never goes negative.
+        final exponent = attempt > 0 ? attempt - 1 : 0;
+        final delay = initialDelay * (1 << exponent);
+        retryTimer = Timer(delay, () {
+          if (!cancelled) startListening();
+        });
+      } else {
+        everSettled = true;
+        clearConnectTimeout();
+        controller.addError(error, stackTrace);
+      }
+    }
+
+    // Guards against a listener that never emits a value AND never errors —
+    // e.g. a genuinely offline device with no local cache for this query, or
+    // any other stall this wrapper hasn't anticipated. Without this, such a
+    // stall would leave the UI on a loading spinner forever. Only armed
+    // until the stream settles for the first time; a stable, already-loaded
+    // listener going quiet later is normal and must not trip this.
+    if (!everSettled) {
+      clearConnectTimeout();
+      connectTimeoutTimer = Timer(firstConnectTimeout, () {
+        if (cancelled || everSettled) return;
+        retryTimer?.cancel();
+        upstreamSub?.cancel();
+        everSettled = true;
+        controller.addError(
+          TimeoutException(
+            'Timed out waiting for Firestore '
+            '(${firstConnectTimeout.inSeconds}s) — check your connection '
+            'and try again.',
+          ),
+          StackTrace.current,
+        );
+      });
+    }
+
+    // openStream() itself (not just the stream it returns) can throw
+    // synchronously — treat that identically to an async error instead of
+    // leaving the controller permanently silent.
+    try {
+      upstreamSub = openStream().listen(
+        (event) {
+          everSettled = true;
+          clearConnectTimeout();
+          attempt = 0; // a successful event means the race has resolved.
+          controller.add(event);
+        },
+        onError: handleError,
+        onDone: () {
+          if (!cancelled && !retryScheduled) {
+            everSettled = true;
+            clearConnectTimeout();
+            controller.close();
+          }
+        },
+      );
+    } catch (error, stackTrace) {
+      handleError(error, stackTrace);
+    }
   }
 
   controller = StreamController<T>(
@@ -79,6 +133,7 @@ Stream<T> withPermissionRetry<T>(
     onCancel: () {
       cancelled = true;
       retryTimer?.cancel();
+      clearConnectTimeout();
       return upstreamSub?.cancel();
     },
   );

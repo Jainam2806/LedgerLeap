@@ -27,7 +27,16 @@ class DashboardScreen extends ConsumerWidget {
     // the free tier, so "on app open" is the trigger).
     ref.watch(recurringRunnerProvider(firmId));
     final firm = ref.watch(firmProvider(firmId)).valueOrNull;
-    final now = DateTime.now();
+    // Truncated to end-of-day (not DateTime.now() directly): txnsInRangeProvider
+    // is a .family provider keyed on this value, so a fresh millisecond-precision
+    // timestamp on every rebuild would mint a brand-new provider instance each
+    // time — discarding the in-flight/just-loaded stream and restarting it from
+    // AsyncLoading before it ever gets a chance to resolve, which looks exactly
+    // like "stuck loading forever". Staying constant for the rest of the day
+    // keeps the key (and therefore the listener) stable across rebuilds.
+    final rawNow = DateTime.now();
+    final now =
+        DateTime(rawNow.year, rawNow.month, rawNow.day, 23, 59, 59, 999);
     final (monthStart, _) = DateRangePresets.thisMonth();
     final weekStart = now.subtract(const Duration(days: 6));
 
