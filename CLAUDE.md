@@ -3,10 +3,13 @@
 An original Flutter/Firebase Android app with full feature parity to the commercial
 Vyapar GST billing app — original code, UI, and branding, not a copy of Vyapar's
 assets. Free-tier cloud sync, full GST engine, all voucher types, reports, GSTR
-exports. See `docs/01-feature-research.md` through `docs/05-test-plan.md` for the
-SDLC documents (feature research, problem statement, scope, technical design, test
-plan) and `C:\Users\Admin\.claude\plans\dynamic-sauteeing-spring.md` for the original
-build plan.
+exports. **All 13 milestones (M0–M13) from the original build plan are complete**
+— see the milestone table below for what each one covers and any caveats. See
+`docs/01-feature-research.md` through `docs/05-test-plan.md` for the SDLC documents
+(feature research, problem statement, scope, technical design, test plan),
+`docs/manual_test_checklist.md` for the pre-release manual QA pass, and
+`C:\Users\Admin\.claude\plans\dynamic-sauteeing-spring.md` for the original build
+plan.
 
 **Working directory:** `C:\Users\Admin\Desktop\vyapar`
 **Platform:** Windows 11, Flutter 3.24.0 / Dart 3.5.0 at `C:\flutter\flutter`
@@ -161,9 +164,9 @@ reasons:
 | M10 | Reports + GSTR exports | ✅ done — Reports hub with Day book/P&L/Registers (tabbed, shared date-range picker), Party statement, Stock summary, Receivables/Payables (from M8), GST reports (B2B/B2CL/B2CS/CDNR/HSN/GSTR-3B tabs) with CSV export via `CsvExport` (writes temp file, opens share sheet) |
 | M11 | Dashboard + premium extras | ✅ done — Dashboard (fl_chart bar trend, MTD sales/purchase/profit, receivables/payables summary, low-stock list); POS quick-sale screen (`PosScreen`) with camera barcode scan (`mobile_scanner`) building a cart and checking out as a fully-paid walk-in sale; loyalty points earn/redeem wired into `InvoiceFormScreen` for new sale invoices only (see note below); recurring invoices (`RecurringInvoice` model + `recurringRunnerProvider`, an app-open fire-and-forget check that catches up missed runs, capped at 24/session); WhatsApp payment reminders + "Make recurring" from `TxnDetailScreen`; JSON backup/restore (`BackupScreen`) across every firm-scoped collection |
 | M12 | Android release APK | ✅ done — real release keystore generated (`android/app/ledgerleap-release.jks`, **not committed**, `CN=LedgerLeap`, valid to 2053); `android/key.properties` (**not committed**, gitignored) wires signing into `build.gradle` with a debug-signing fallback if the file is absent; `flutter build apk --release --split-per-abi` produces signed arm64-v8a/armeabi-v7a/x86_64 APKs, signature verified via `keytool -printcert -jarfile`. R8 minification left **off** (see note below) with `proguard-rules.pro` prepared for later. |
-| M13 | Full test sweep + polish | ⚠️ in progress — widget tests added for `PartyFormScreen` (GSTIN validation) and `InvoiceFormScreen` (live GST computation end-to-end: party+item pickers → totals card matches `GstEngine` exactly). Manual test checklist and further widget coverage still outstanding. |
+| M13 | Full test sweep + polish | ✅ done — widget tests for `PartyFormScreen` (name/GSTIN validation, state auto-fill), `ItemFormScreen` (validation), and `InvoiceFormScreen` (live GST computation end-to-end: party+item pickers → totals card matches `GstEngine` exactly); `docs/manual_test_checklist.md` covers everything automated tests can't (hardware — thermal printer, camera scan; multi-device sync timing; end-to-end judgment calls); `flutter analyze` clean and full suite green as the closing state. Integration tests (`integration_test/`) were **not** added — no device/emulator was available in this session to run them; the manual checklist substitutes for that coverage until one is. |
 
-**Test suite: 102 tests, all green** (`flutter test test/`). Covers: GST engine
+**Test suite: 103 tests, all green** (`flutter test test/`). Covers: GST engine
 golden cases, allocation engine, money/GSTIN/FY/number-to-words utils, txn-type
 config invariants, model map round-trips, TxnWriter lifecycle
 (fake_cloud_firestore), report engine + GSTR aggregation over a fixture dataset,
@@ -228,8 +231,12 @@ form's `copyWith`.
 ## Commit history so far
 
 ```
+d71ec61 M12: Android release signing + first widget tests
+d0f8825 M11: dashboard, POS/barcode scan, loyalty, recurring invoices, reminders, backup
+fbfeed8 M9+M10: PDF templates, thermal printing, and report screens
+944bb83 M6+M7+M8: invoice form, voucher conversions, payments & banking UI
 3fc8b51 M4+M5: auth/onboarding/members UI, parties + items CRUD screens
-<M3 commit>  M3: Firebase project wiring (Firestore, Auth, security rules, offline sync)
+421c996 M3: Firebase project wiring (Firestore, Auth, security rules, offline sync)
 541dcce M10 core: ReportEngine (P&L, day book, statements, flows) + GstrEngine (B2B/B2CL/B2CS/CDNR/HSN/3B), 97 tests
 47e1bb6 Data layer: repositories (party/item/account/txn/firm/invite/auth) + providers
 5cefb11 M6 core: TxnEffects + TxnWriter with lifecycle tests; debug APK builds
@@ -238,5 +245,5 @@ e7b586f M1: pinned deps, l10n, theme, 5-tab router shell, SDLC docs
 3f8b8ed Initial Flutter project skeleton (ledgerleap)
 ```
 
-(M6/M7/M8 UI work above — invoice form, conversions, payments/banking screens —
-is committed separately after this file; see `git log` for the exact commit.)
+M13 (widget tests, manual checklist) is committed after this file — check
+`git log` for the exact commit hash.
