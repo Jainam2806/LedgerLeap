@@ -151,30 +151,41 @@ builds work today and are the actual release target.
 |---|---|---|
 | M0 | Toolchain (JDK 17 + Android SDK) | ✅ done |
 | M1 | Project skeleton + SDLC docs | ✅ done — `flutter analyze` clean, debug APK builds |
-| M2 | Domain models + GST/ledger engines | ✅ done — 69 unit tests |
-| M3 | Firebase project + wiring | ✅ done — project created, Firestore db created (asia-south1), rules+indexes deployed, apps registered, offline persistence on. **Email/Password auth provider must be enabled once** via console link above if not already done. |
-| M4 | Auth, onboarding, firms, members, roles | ⏳ not started (explicitly paused here per user request) |
-| M5 | Parties + Items masters (UI) | ⏳ not started |
-| M6 | TxnWriter + universal invoice form + sale invoice E2E | ✅ **TxnWriter + TxnEffects done and tested** (10 fake-Firestore lifecycle tests: create/edit/delete reversal, cheque bounce, allocation, purchase/quotation/expense/transfer). The **UI** (`InvoiceFormScreen`) is not yet built — only the write-path core. |
-| M7 | All 13 voucher types + conversions (UI) | ⏳ not started |
-| M8 | Payments/banking UI | ⏳ not started |
+| M2 | Domain models + GST/ledger engines | ✅ done — unit tests |
+| M3 | Firebase project + wiring | ✅ done — project created, Firestore db created (asia-south1), rules+indexes deployed, apps registered, offline persistence on. Email/Password **and Google** auth providers enabled. |
+| M4 | Auth, onboarding, firms, members, roles | ✅ done — sign in/up/reset screens, go_router auth+firm redirect guards, firm creation wizard, multi-firm switcher, members list + invite generate/redeem, `Permissions` role gating (owner/admin vs salesman) |
+| M5 | Parties + Items masters (UI) | ✅ done — searchable lists, full CRUD forms (GSTIN validation, opening balance/credit limit/price level for parties; units/conversion/GST rate/wholesale/opening stock/batch toggle for items) |
+| M6 | TxnWriter + universal invoice form + sale invoice E2E | ✅ done — `InvoiceFormScreen` (party/item pickers, live GST computation via `GstEngine`, bill discount, place-of-supply override) wired to `TxnWriter`; list + detail screens with edit/delete |
+| M7 | All voucher types + conversions (UI) | ✅ done — `InvoiceFormScreen` is generic over every `hasLines` type (sale/purchase/CN/DN/quotation/proforma/challan/orders) via `TxnTypeConfig`; `conversionTargetOf()` + a `sourceTxn` param on the form implement quote/order/challan → invoice conversion (stamps `sourceTxnId`/`sourceTxnType` on the new doc and `convertedToTxnId` on the source) |
+| M8 | Payments/banking UI | ✅ done — Accounts CRUD (cash/bank), `PaymentFormScreen` (payment-in/out with FIFO-suggested allocation via `AllocationEngine`, manual override, cheque fields), Expense + Transfer forms, receivables/payables screens with per-party aging buckets (not due/1-30/31-60/61-90/90+) |
 | M9 | PDF templates, thermal printing | ⏳ not started |
-| M10 | Reports + GSTR exports | ✅ **engine done** (`ReportEngine` + `GstrEngine`, 8 tests over a seeded fixture) — report **screens/export UI** not yet built |
+| M10 | Reports + GSTR exports | ⚠️ **engine done** (`ReportEngine` + `GstrEngine`, tested over a seeded fixture); receivables/payables **screens** now exist (built as part of M8) but the full report suite (P&L, day book, GSTR export UI) still has no screens |
 | M11 | Dashboard + premium extras | ⏳ not started |
 | M12 | Android release APK | ⏳ not started (debug APK works; no signing config yet) |
-| M13 | Full test sweep + polish | ⏳ not started |
+| M13 | Full test sweep + polish | ⏳ not started — widget/integration tests for the new UI are still outstanding (deferred here by design; existing coverage is unit/repo-level only) |
 
-**Test suite: 89 tests, all green** (`flutter test test/`). Covers: GST engine golden
-cases, allocation engine, money/GSTIN/FY/number-to-words utils, txn-type config
-invariants, model map round-trips, TxnWriter lifecycle (fake_cloud_firestore), report
-engine + GSTR aggregation over a fixture dataset.
+**Test suite: 89 tests, all green** (`flutter test test/`) — unchanged by the M4-M8
+UI work above since none of it added new pure-Dart logic (widget tests are M13
+scope). Covers: GST engine golden cases, allocation engine, money/GSTIN/FY/
+number-to-words utils, txn-type config invariants, model map round-trips, TxnWriter
+lifecycle (fake_cloud_firestore), report engine + GSTR aggregation over a fixture
+dataset.
 
-**Per explicit user instruction:** stopped after M3 + M6 core. Do not start M4
-(auth/firm UI) or later milestones without the user asking for them by name.
+**Known UI-layer bug caught and fixed during M6:** `InvoiceFormScreen`/
+`PaymentFormScreen`/expense/transfer forms must generate a Firestore auto-ID
+(`collection(...).doc().id`) *before* constructing a new `Txn` for creation —
+`TxnWriter.create` uses `txn.id` directly as the document path and does not
+generate one itself. If you add another "new document" form, follow the same
+pattern (see `_save` in `invoice_form_screen.dart`) or this bug reappears.
+
+**Scope note:** stock adjustment (`TxnType.stockAdjust`) UI is still "coming soon"
+in `NewTxnScreen` — lower priority, not yet built.
 
 ## Commit history so far
 
 ```
+3fc8b51 M4+M5: auth/onboarding/members UI, parties + items CRUD screens
+<M3 commit>  M3: Firebase project wiring (Firestore, Auth, security rules, offline sync)
 541dcce M10 core: ReportEngine (P&L, day book, statements, flows) + GstrEngine (B2B/B2CL/B2CS/CDNR/HSN/3B), 97 tests
 47e1bb6 Data layer: repositories (party/item/account/txn/firm/invite/auth) + providers
 5cefb11 M6 core: TxnEffects + TxnWriter with lifecycle tests; debug APK builds
@@ -183,7 +194,5 @@ e7b586f M1: pinned deps, l10n, theme, 5-tab router shell, SDLC docs
 3f8b8ed Initial Flutter project skeleton (ledgerleap)
 ```
 
-(M3's Firebase wiring — `firebase_options.dart`, `google-services.json`,
-`firestore.rules`, `firestore.indexes.json`, `firebase.json`, Firestore-persistence
-`main.dart` — is committed separately after this file; see git log for the exact
-commit.)
+(M6/M7/M8 UI work above — invoice form, conversions, payments/banking screens —
+is committed separately after this file; see `git log` for the exact commit.)

@@ -21,6 +21,17 @@ enum TxnType {
       TxnType.values.firstWhere((t) => t.name == id);
 }
 
+/// The voucher type a given non-posting document naturally converts into
+/// (quote/order/challan → invoice). Null when [type] has no conversion.
+TxnType? conversionTargetOf(TxnType type) => switch (type) {
+      TxnType.quotation => TxnType.sale,
+      TxnType.proforma => TxnType.sale,
+      TxnType.saleOrder => TxnType.sale,
+      TxnType.deliveryChallan => TxnType.sale,
+      TxnType.purchaseOrder => TxnType.purchase,
+      _ => null,
+    };
+
 /// Direction of an effect: +1 increases, -1 decreases, 0 none.
 class TxnTypeConfig {
   const TxnTypeConfig({

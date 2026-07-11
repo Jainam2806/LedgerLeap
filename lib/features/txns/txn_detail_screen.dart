@@ -1,0 +1,200 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/auth/permissions.dart';
+import '../../core/money/money.dart';
+import '../../data/providers.dart';
+import '../../domain/models/txn.dart';
+import '../../domain/models/txn_type.dart';
+import 'invoice_form/invoice_form_screen.dart';
+
+class TxnDetailScreen extends ConsumerWidget {
+  const TxnDetailScreen({super.key, required this.txn});
+
+  final Txn txn;
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final firmId = ref.read(effectiveFirmIdProvider);
+    if (firmId == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete ${txn.number}?'),
+        content: const Text(
+            'This will reverse its effect on stock, balances and totals.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await ref.read(txnWriterProvider).delete(firmId: firmId, txn: txn);
+    if (context.mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final config = txnTypeConfigs[txn.type]!;
+    final me = ref.watch(currentMemberProvider).valueOrNull;
+    final canEdit = Permissions.has(me?.role, Permission.editOthersTxns) ||
+        txn.createdBy == ref.watch(authStateProvider).valueOrNull?.uid;
+    final convertTarget = conversionTargetOf(txn.type);
+    final canConvert = convertTarget != null && txn.convertedToTxnId.isEmpty;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(txn.number),
+        actions: [
+          if (canEdit)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      InvoiceFormScreen(type: txn.type, existing: txn),
+                ),
+              ),
+            ),
+          if (canEdit)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _delete(context, ref),
+            ),
+        ],
+      ),
+      floatingActionButton: canConvert
+          ? FloatingActionButton.extended(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => InvoiceFormScreen(
+                    type: convertTarget,
+                    sourceTxn: txn,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.sync_alt),
+              label: Text('Convert to ${txnTypeConfigs[convertTarget]!.title}'),
+            )
+          : null,
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(config.documentTitle ?? config.title,
+              style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 4),
+          Text(txn.number, style: Theme.of(context).textTheme.headlineSmall),
+          Text('${txn.date.day}/${txn.date.month}/${txn.date.year}'),
+          if (txn.partySnapshot.name.isNotEmpty) ...[
+            const Divider(height: 32),
+            Text(txn.partySnapshot.name,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+            if (txn.partySnapshot.gstin.isNotEmpty)
+              Text('GSTIN: ${txn.partySnapshot.gstin}'),
+            if (txn.partySnapshot.phone.isNotEmpty)
+              Text(txn.partySnapshot.phone),
+          ],
+          if (txn.lines.isNotEmpty) ...[
+            const Divider(height: 32),
+            const Text('Items', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            for (final line in txn.lines)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(line.name),
+                          Text(
+                            '${line.qty} ${line.unit} × '
+                            '${Money(line.pricePerUnitPaise).plain}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(Money(line.lineTotalPaise).plain),
+                  ],
+                ),
+              ),
+          ],
+          const Divider(height: 32),
+          _totalsSection(context),
+          if (txn.description.isNotEmpty) ...[
+            const Divider(height: 32),
+            const Text('Notes', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(txn.description),
+          ],
+          if (config.settleable) ...[
+            const Divider(height: 32),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Status'),
+                Chip(label: Text(txn.status)),
+              ],
+            ),
+            if (txn.balancePaise > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Balance due'),
+                    Text(Money(txn.balancePaise).plain,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+          ],
+          if (txn.convertedToTxnId.isNotEmpty) ...[
+            const Divider(height: 32),
+            Row(
+              children: [
+                Icon(Icons.check_circle_outline,
+                    color: Colors.green.shade700, size: 18),
+                const SizedBox(width: 8),
+                const Text('Converted to an invoice'),
+              ],
+            ),
+          ],
+          if (txn.sourceTxnId.isNotEmpty) ...[
+            const Divider(height: 32),
+            Text('Created from ${txn.sourceTxnType} document',
+                style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _totalsSection(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    Widget row(String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [Text(label, style: style), Text(value, style: style)],
+          ),
+        );
+    return Column(
+      children: [
+        row('Subtotal', Money(txn.subtotalPaise).plain),
+        if (txn.taxTotalPaise > 0) row('Tax', Money(txn.taxTotalPaise).plain),
+        if (txn.roundOffPaise != 0)
+          row('Round off', Money(txn.roundOffPaise).plain),
+        row('Total', Money(txn.grandTotalPaise).plain),
+      ],
+    );
+  }
+}

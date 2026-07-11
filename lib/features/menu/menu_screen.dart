@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/auth/permissions.dart';
 import '../../data/providers.dart';
+import '../accounts/accounts_screen.dart';
+import '../reports/receivables_screen.dart';
 import '../txns/txn_providers.dart';
 
 class MenuScreen extends ConsumerWidget {
@@ -48,6 +50,14 @@ class MenuScreen extends ConsumerWidget {
               title: const Text('Members'),
               onTap: () => context.push('/menu/members'),
             ),
+          if (Permissions.has(me?.role, Permission.manageAccounts))
+            ListTile(
+              leading: const Icon(Icons.account_balance_wallet_outlined),
+              title: const Text('Accounts'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AccountsScreen()),
+              ),
+            ),
           if (Permissions.has(me?.role, Permission.editSettings))
             ListTile(
               leading: const Icon(Icons.settings_outlined),
@@ -57,8 +67,10 @@ class MenuScreen extends ConsumerWidget {
           if (Permissions.has(me?.role, Permission.viewProfitReports))
             ListTile(
               leading: const Icon(Icons.bar_chart_outlined),
-              title: const Text('Reports'),
-              onTap: () {}, // wired up in a later milestone
+              title: const Text('Receivables & Payables'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ReceivablesScreen()),
+              ),
             ),
           const Divider(),
           ListTile(
