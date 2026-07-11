@@ -5,6 +5,7 @@ import '../payments/expense_form_screen.dart';
 import '../payments/payment_form_screen.dart';
 import '../payments/simple_txn_list_screen.dart';
 import '../payments/transfer_form_screen.dart';
+import '../pos/pos_screen.dart';
 import 'txn_list_screen.dart';
 
 class NewTxnScreen extends StatelessWidget {
@@ -50,6 +51,16 @@ class NewTxnScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(8),
         children: [
+          ListTile(
+            leading: const Icon(Icons.point_of_sale_outlined),
+            title: const Text('Quick sale (POS)'),
+            subtitle: const Text('Tap or scan items, charge instantly'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const PosScreen()),
+            ),
+          ),
+          const Divider(),
           for (final type in _lineItemTypes)
             ListTile(
               leading: Icon(_icons[type]),

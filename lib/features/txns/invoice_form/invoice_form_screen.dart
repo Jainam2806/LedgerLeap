@@ -51,6 +51,11 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
   num? _billDiscountPct;
   List<TxnLine> _lines = [];
 
+  /// Snapshot of the party's loyalty balance at selection time (not
+  /// live-updating) — enough for a redeem cap during invoice entry.
+  num _partyLoyaltyPoints = 0;
+  final _loyaltyRedeemController = TextEditingController();
+
   bool _saving = false;
   String? _error;
 
@@ -80,6 +85,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
   void dispose() {
     _numberController.dispose();
     _descriptionController.dispose();
+    _loyaltyRedeemController.dispose();
     super.dispose();
   }
 
@@ -98,6 +104,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
         shippingAddress: party.shippingAddress.display,
       );
       _placeOfSupply ??= party.stateCode.isNotEmpty ? party.stateCode : null;
+      _partyLoyaltyPoints = party.loyaltyPoints;
     });
   }
 
@@ -142,6 +149,31 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
       final copy = List.of(_lines)..removeAt(index);
       _lines = copy;
     });
+  }
+
+  /// (points earned on this sale, points the user asked to redeem capped to
+  /// what's available and to the invoice total, rupee value of that
+  /// redemption in paise). Only offered on brand-new sale invoices — once
+  /// saved, amountSettled may also reflect payment allocations recorded via
+  /// TxnWriter, and recomputing loyalty redemption on every edit risks
+  /// clobbering that (this form always writes amountSettled from scratch).
+  (num earned, num redeemed, int redeemPaise) _loyalty(int grandTotalPaise) {
+    final firmId = ref.read(effectiveFirmIdProvider);
+    final firm = firmId == null ? null : ref.read(firmProvider(firmId)).valueOrNull;
+    final rupeesPerPoint = firm?.settings.loyaltyRupeesPerPoint ?? 0;
+    if (rupeesPerPoint <= 0 ||
+        widget.type != TxnType.sale ||
+        _partyId == null ||
+        _isEdit) {
+      return (0, 0, 0);
+    }
+    final earned = (grandTotalPaise / 100 / rupeesPerPoint).floor();
+    final requested = num.tryParse(_loyaltyRedeemController.text.trim()) ?? 0;
+    final maxByPoints = _partyLoyaltyPoints;
+    final maxByValue = grandTotalPaise / 100 / rupeesPerPoint;
+    final redeemed = requested.clamp(0, maxByPoints < maxByValue ? maxByPoints : maxByValue);
+    final redeemPaise = (redeemed * rupeesPerPoint * 100).round();
+    return (earned, redeemed, redeemPaise);
   }
 
   GstComputation _compute(
@@ -217,10 +249,18 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
         number = '$prefix$next';
       }
 
+      final (loyaltyEarned, loyaltyRedeemed, loyaltyRedeemPaise) =
+          _loyalty(computation.grandTotalPaise);
+      // Edits preserve whatever amountSettled already reflects (including
+      // payment allocations recorded separately via TxnWriter); only a
+      // brand-new invoice starts from the loyalty-redemption discount.
+      final amountSettledPaise =
+          _isEdit ? widget.existing!.amountSettledPaise : loyaltyRedeemPaise;
+
       final status = _config.settleable
           ? settlementStatusOf(
               grandTotalPaise: computation.grandTotalPaise,
-              amountSettledPaise: widget.existing?.amountSettledPaise ?? 0,
+              amountSettledPaise: amountSettledPaise,
             ).name
           : 'open';
 
@@ -256,6 +296,11 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
         roundOffPaise: computation.roundOffPaise,
         grandTotalPaise: computation.grandTotalPaise,
         status: status,
+        amountSettledPaise: amountSettledPaise,
+        receivedNowPaise: _isEdit ? widget.existing!.receivedNowPaise : loyaltyRedeemPaise,
+        loyaltyPointsEarned: _isEdit ? widget.existing!.loyaltyPointsEarned : loyaltyEarned,
+        loyaltyPointsRedeemed:
+            _isEdit ? widget.existing!.loyaltyPointsRedeemed : loyaltyRedeemed,
         description: _descriptionController.text.trim(),
         sourceTxnId: widget.sourceTxn?.id ?? widget.existing?.sourceTxnId ?? '',
         sourceTxnType:
@@ -429,6 +474,18 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
                 child: Center(child: Text('No items added yet')),
               ),
           ],
+          if (!_isEdit &&
+              widget.type == TxnType.sale &&
+              _partyId != null &&
+              (firm?.settings.loyaltyRupeesPerPoint ?? 0) > 0) ...[
+            const SizedBox(height: 16),
+            _LoyaltySection(
+              availablePoints: _partyLoyaltyPoints,
+              loyalty: _loyalty(computation.grandTotalPaise),
+              redeemController: _loyaltyRedeemController,
+              onChanged: () => setState(() {}),
+            ),
+          ],
           const SizedBox(height: 16),
           TextFormField(
             controller: _descriptionController,
@@ -443,6 +500,51 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
           ),
           const SizedBox(height: 24),
         ],
+      ),
+    );
+  }
+}
+
+class _LoyaltySection extends StatelessWidget {
+  const _LoyaltySection({
+    required this.availablePoints,
+    required this.loyalty,
+    required this.redeemController,
+    required this.onChanged,
+  });
+
+  final num availablePoints;
+  final (num earned, num redeemed, int redeemPaise) loyalty;
+  final TextEditingController redeemController;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final (earned, redeemed, redeemPaise) = loyalty;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Loyalty points',
+                style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text('Available: $availablePoints · Earns $earned on this sale'),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: redeemController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Redeem points'),
+              onChanged: (_) => onChanged(),
+            ),
+            if (redeemed > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('Discount: ${Money(redeemPaise).plain}'),
+              ),
+          ],
+        ),
       ),
     );
   }

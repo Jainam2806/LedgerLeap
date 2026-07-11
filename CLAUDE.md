@@ -159,7 +159,7 @@ reasons:
 | M8 | Payments/banking UI | ✅ done — Accounts CRUD (cash/bank), `PaymentFormScreen` (payment-in/out with FIFO-suggested allocation via `AllocationEngine`, manual override, cheque fields), Expense + Transfer forms, receivables/payables screens with per-party aging buckets (not due/1-30/31-60/61-90/90+) |
 | M9 | PDF templates, thermal printing | ✅ done — `InvoiceRenderModel` (plain-Dart projection shared by every output format); Classic + Modern A4 templates via `templateRegistry` (adding more = implement `InvoicePdfTemplate`); thermal 58/80mm ESC/POS builder (`ThermalReceiptBuilder`) + Bluetooth printer service; share/preview/print bottom sheet wired into `TxnDetailScreen`; UPI QR embedded when the firm has a UPI ID; Firm Settings screen (template picker, logo upload+compress, UPI id, terms, round-off/composition toggles, thermal width) |
 | M10 | Reports + GSTR exports | ✅ done — Reports hub with Day book/P&L/Registers (tabbed, shared date-range picker), Party statement, Stock summary, Receivables/Payables (from M8), GST reports (B2B/B2CL/B2CS/CDNR/HSN/GSTR-3B tabs) with CSV export via `CsvExport` (writes temp file, opens share sheet) |
-| M11 | Dashboard + premium extras | ⏳ not started |
+| M11 | Dashboard + premium extras | ✅ done — Dashboard (fl_chart bar trend, MTD sales/purchase/profit, receivables/payables summary, low-stock list); POS quick-sale screen (`PosScreen`) with camera barcode scan (`mobile_scanner`) building a cart and checking out as a fully-paid walk-in sale; loyalty points earn/redeem wired into `InvoiceFormScreen` for new sale invoices only (see note below); recurring invoices (`RecurringInvoice` model + `recurringRunnerProvider`, an app-open fire-and-forget check that catches up missed runs, capped at 24/session); WhatsApp payment reminders + "Make recurring" from `TxnDetailScreen`; JSON backup/restore (`BackupScreen`) across every firm-scoped collection |
 | M12 | Android release APK | ⏳ not started (debug APK works; no signing config yet) |
 | M13 | Full test sweep + polish | ⏳ not started — widget/integration tests for the new UI are still outstanding (deferred here by design; existing coverage is unit/repo-level only) |
 
@@ -194,6 +194,17 @@ pattern (see `_save` in `invoice_form_screen.dart`) or this bug reappears.
 
 **Scope note:** stock adjustment (`TxnType.stockAdjust`) UI is still "coming soon"
 in `NewTxnScreen` — lower priority, not yet built.
+
+**Design decision at M11 — loyalty redemption is create-only:** `InvoiceFormScreen`
+only offers loyalty-point redemption on a brand-new sale invoice (`!_isEdit`),
+never on an edit. Reason: redemption is applied via `receivedNowPaise` (an
+already-tested, delta-safe field consumed by `TxnEffects`), but `amountSettledPaise`
+is a plain stored field this form always overwrites wholesale on save — payments
+recorded separately via `PaymentFormScreen`/`TxnWriter` increment that same field
+with `FieldValue.increment`. Recomputing loyalty on every edit would silently
+clobber those increments. If you need editable loyalty redemption later, thread
+it through `TxnWriter`'s delta mechanism instead of setting it directly in the
+form's `copyWith`.
 
 ## Commit history so far
 

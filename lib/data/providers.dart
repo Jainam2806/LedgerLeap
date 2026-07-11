@@ -10,6 +10,7 @@ import 'repositories/firm_repo.dart';
 import 'repositories/invite_repo.dart';
 import 'repositories/item_repo.dart';
 import 'repositories/party_repo.dart';
+import 'repositories/recurring_repo.dart';
 import 'repositories/txn_repo.dart';
 import 'txn_writer.dart';
 
@@ -43,6 +44,9 @@ final txnRepoProvider =
 
 final txnWriterProvider =
     Provider<TxnWriter>((ref) => TxnWriter(ref.watch(firestoreProvider)));
+
+final recurringRepoProvider = Provider<RecurringRepo>(
+    (ref) => RecurringRepo(ref.watch(firestoreProvider)));
 
 /// Signed-in Firebase user (null = signed out).
 final authStateProvider = StreamProvider<User?>(

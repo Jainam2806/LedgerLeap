@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth/permissions.dart';
 import '../../core/money/money.dart';
 import '../../data/providers.dart';
+import '../../domain/models/recurring.dart';
 import '../../domain/models/txn.dart';
 import '../../domain/models/txn_type.dart';
 import '../printing/share_print_sheet.dart';
@@ -41,6 +43,96 @@ class TxnDetailScreen extends ConsumerWidget {
     if (context.mounted) Navigator.of(context).pop();
   }
 
+  Future<void> _sendReminder(BuildContext context) async {
+    final digits = txn.partySnapshot.phone.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return;
+    final phone = digits.length == 10 ? '91$digits' : digits;
+    final message = Uri.encodeComponent(
+      'Hi ${txn.partySnapshot.name}, this is a reminder that '
+      '${Money(txn.balancePaise).plain} is due for invoice ${txn.number}. '
+      'Thank you!',
+    );
+    final uri = Uri.parse('https://wa.me/$phone?text=$message');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _makeRecurring(BuildContext context, WidgetRef ref) async {
+    final firmId = ref.read(effectiveFirmIdProvider);
+    if (firmId == null) return;
+    RecurringFrequency frequency = RecurringFrequency.monthly;
+    DateTime nextRun = txn.date;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Make recurring'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DropdownButtonFormField<RecurringFrequency>(
+                value: frequency,
+                decoration: const InputDecoration(labelText: 'Repeats'),
+                items: const [
+                  DropdownMenuItem(
+                      value: RecurringFrequency.daily, child: Text('Daily')),
+                  DropdownMenuItem(
+                      value: RecurringFrequency.weekly, child: Text('Weekly')),
+                  DropdownMenuItem(
+                      value: RecurringFrequency.monthly, child: Text('Monthly')),
+                ],
+                onChanged: (v) => setState(() => frequency = v!),
+              ),
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: nextRun,
+                    firstDate: DateTime.now(),
+                    lastDate: DateTime(2100),
+                  );
+                  if (picked != null) setState(() => nextRun = picked);
+                },
+                child: InputDecorator(
+                  decoration: const InputDecoration(labelText: 'Starts on'),
+                  child: Text('${nextRun.day}/${nextRun.month}/${nextRun.year}'),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Schedule'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+
+    await ref.read(recurringRepoProvider).create(
+          firmId,
+          RecurringInvoice(
+            id: '',
+            templateTxn: txn.toMap(),
+            partyName: txn.partySnapshot.name,
+            frequency: frequency,
+            nextRunDate: nextRun,
+          ),
+        );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Recurring invoice scheduled')));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final config = txnTypeConfigs[txn.type]!;
@@ -72,6 +164,25 @@ class TxnDetailScreen extends ConsumerWidget {
                       InvoiceFormScreen(type: txn.type, existing: txn),
                 ),
               ),
+            ),
+          if (txn.type == TxnType.sale ||
+              (config.settleable && txn.balancePaise > 0 &&
+                  txn.partySnapshot.phone.isNotEmpty))
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'recurring') _makeRecurring(context, ref);
+                if (value == 'reminder') _sendReminder(context);
+              },
+              itemBuilder: (context) => [
+                if (txn.type == TxnType.sale)
+                  const PopupMenuItem(
+                      value: 'recurring', child: Text('Make recurring')),
+                if (config.settleable &&
+                    txn.balancePaise > 0 &&
+                    txn.partySnapshot.phone.isNotEmpty)
+                  const PopupMenuItem(
+                      value: 'reminder', child: Text('Send WhatsApp reminder')),
+              ],
             ),
           if (canEdit)
             IconButton(

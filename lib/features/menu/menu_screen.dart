@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth/permissions.dart';
 import '../../data/providers.dart';
 import '../accounts/accounts_screen.dart';
+import '../recurring/recurring_list_screen.dart';
 import '../reports/reports_hub_screen.dart';
+import '../settings/backup_screen.dart';
 import '../settings/firm_settings_screen.dart';
 import '../txns/txn_providers.dart';
 
@@ -73,6 +75,21 @@ class MenuScreen extends ConsumerWidget {
               title: const Text('Reports'),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ReportsHubScreen()),
+              ),
+            ),
+          ListTile(
+            leading: const Icon(Icons.repeat_outlined),
+            title: const Text('Recurring invoices'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RecurringListScreen()),
+            ),
+          ),
+          if (Permissions.has(me?.role, Permission.editSettings))
+            ListTile(
+              leading: const Icon(Icons.backup_outlined),
+              title: const Text('Backup & restore'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const BackupScreen()),
               ),
             ),
           const Divider(),
