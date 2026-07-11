@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "158257639405",
+    "project_id": "ledgerleap-92784",
+    "storage_bucket": "ledgerleap-92784.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:158257639405:android:9994145398fa4006dd41e4",
+        "android_client_info": {
+          "package_name": "com.ledgerleap.ledgerleap"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "158257639405-omma2jf21ge1j72k5ftulc7pki5vpgb0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDxnNh8fr2JSlq9jT7ANvn9g6-lsM7pjXs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "158257639405-omma2jf21ge1j72k5ftulc7pki5vpgb0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

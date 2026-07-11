@@ -1,0 +1,112 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberDoc(firmId) {
+      return get(/databases/$(database)/documents/firms/$(firmId)/members/$(request.auth.uid));
+    }
+
+    function isMember(firmId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/firms/$(firmId)/members/$(request.auth.uid))
+        && memberDoc(firmId).data.status == 'active';
+    }
+
+    function roleOf(firmId) {
+      return memberDoc(firmId).data.role;
+    }
+
+    function isAdmin(firmId) {
+      return isMember(firmId) && roleOf(firmId) in ['owner', 'admin'];
+    }
+
+    // ------------------------------------------------------------- users
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ----------------------------------------------------------- invites
+    match /invites/{code} {
+      // Any signed-in user may read a code to join; creation is by
+      // an admin of the firm being invited into.
+      allow read: if signedIn();
+      allow create: if signedIn() && isAdmin(request.resource.data.firmId);
+      // Redeeming marks the invite used; deletion by the inviter's firm admins.
+      allow update: if signedIn();
+      allow delete: if signedIn() && isAdmin(resource.data.firmId);
+    }
+
+    // ------------------------------------------------------------- firms
+    match /firms/{firmId} {
+      allow read: if isMember(firmId);
+      allow create: if signedIn();
+      allow update: if isAdmin(firmId);
+      allow delete: if false; // firms are never hard-deleted
+
+      match /members/{uid} {
+        // A user may create their own membership doc during firm creation
+        // (owner) or invite redemption; owners manage the rest.
+        allow read: if isMember(firmId);
+        allow create: if signedIn() && request.auth.uid == uid;
+        allow update, delete: if isMember(firmId) && roleOf(firmId) == 'owner';
+      }
+
+      match /txns/{txnId} {
+        allow read: if isMember(firmId);
+        allow create: if isMember(firmId);
+        // Admins edit anything; salesmen may only touch their own docs.
+        allow update, delete: if isAdmin(firmId)
+          || (isMember(firmId) && resource.data.createdBy == request.auth.uid);
+      }
+
+      match /parties/{id} {
+        allow read, create, update: if isMember(firmId);
+        allow delete: if isAdmin(firmId);
+      }
+
+      match /items/{id} {
+        allow read, create, update: if isMember(firmId);
+        allow delete: if isAdmin(firmId);
+
+        match /batches/{batchId} {
+          allow read, write: if isMember(firmId);
+        }
+      }
+
+      match /stockMoves/{id} {
+        allow read, write: if isMember(firmId);
+      }
+
+      match /counters/{id} {
+        allow read, write: if isMember(firmId);
+      }
+
+      match /stats/{id} {
+        allow read, write: if isMember(firmId);
+      }
+
+      match /accounts/{id} {
+        allow read: if isMember(firmId);
+        allow write: if isAdmin(firmId);
+      }
+
+      match /itemCategories/{id} {
+        allow read, write: if isMember(firmId);
+      }
+
+      match /expenseCategories/{id} {
+        allow read, write: if isMember(firmId);
+      }
+
+      match /recurring/{id} {
+        allow read: if isMember(firmId);
+        allow write: if isAdmin(firmId);
+      }
+    }
+  }
+}

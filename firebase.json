@@ -1,0 +1,38 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "ledgerleap-92784",
+          "appId": "1:158257639405:android:9994145398fa4006dd41e4",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "ledgerleap-92784",
+          "configurations": {
+            "android": "1:158257639405:android:9994145398fa4006dd41e4",
+            "web": "1:158257639405:web:3f454aa22ef85963dd41e4",
+            "windows": "1:158257639405:web:06184a702e19b7bbdd41e4"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": true
+    }
+  }
+}
