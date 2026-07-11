@@ -1,15 +1,73 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../core/widgets/placeholder_screen.dart';
+import '../../core/auth/permissions.dart';
+import '../../data/providers.dart';
+import '../txns/txn_providers.dart';
 
-class MenuScreen extends StatelessWidget {
+class MenuScreen extends ConsumerWidget {
   const MenuScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const PlaceholderScreen(
-      title: 'Menu',
-      icon: Icons.menu_outlined,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final firmId = ref.watch(effectiveFirmIdProvider);
+    final firm = firmId != null
+        ? ref.watch(firmProvider(firmId)).valueOrNull
+        : null;
+    final me = ref.watch(currentMemberProvider).valueOrNull;
+    final profile = ref.watch(userProfileProvider).valueOrNull;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Menu')),
+      body: ListView(
+        children: [
+          ListTile(
+            leading: CircleAvatar(
+              child: Text(
+                (profile?.displayName.isNotEmpty == true
+                        ? profile!.displayName[0]
+                        : '?')
+                    .toUpperCase(),
+              ),
+            ),
+            title: Text(profile?.displayName ?? ''),
+            subtitle: Text(profile?.email ?? ''),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.storefront_outlined),
+            title: Text(firm?.name ?? 'Select a firm'),
+            subtitle: me != null ? Text('Your role: ${me.role.name}') : null,
+            trailing: const Icon(Icons.swap_horiz),
+            onTap: () => context.push('/menu/switch-firm'),
+          ),
+          if (Permissions.has(me?.role, Permission.manageMembers))
+            ListTile(
+              leading: const Icon(Icons.group_outlined),
+              title: const Text('Members'),
+              onTap: () => context.push('/menu/members'),
+            ),
+          if (Permissions.has(me?.role, Permission.editSettings))
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Firm settings'),
+              onTap: () {}, // wired up in a later milestone
+            ),
+          if (Permissions.has(me?.role, Permission.viewProfitReports))
+            ListTile(
+              leading: const Icon(Icons.bar_chart_outlined),
+              title: const Text('Reports'),
+              onTap: () {}, // wired up in a later milestone
+            ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.logout, color: Colors.red),
+            title: const Text('Sign out', style: TextStyle(color: Colors.red)),
+            onTap: () => ref.read(authRepoProvider).signOut(),
+          ),
+        ],
+      ),
     );
   }
 }

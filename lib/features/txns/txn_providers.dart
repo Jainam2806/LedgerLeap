@@ -27,6 +27,11 @@ final firmProvider = StreamProvider.family<Firm?, String>((ref, firmId) {
   return ref.watch(firmRepoProvider).watch(firmId);
 });
 
+final firmMembersProvider =
+    StreamProvider.family<List<Member>, String>((ref, firmId) {
+  return ref.watch(firmRepoProvider).watchMembers(firmId);
+});
+
 /// Transactions of one type for list screens.
 final txnsByTypeProvider = StreamProvider.family
     .autoDispose<List<Txn>, ({String firmId, TxnType type})>((ref, args) {
