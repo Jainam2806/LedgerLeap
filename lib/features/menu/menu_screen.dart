@@ -5,7 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth/permissions.dart';
 import '../../data/providers.dart';
 import '../accounts/accounts_screen.dart';
-import '../reports/receivables_screen.dart';
+import '../reports/reports_hub_screen.dart';
+import '../settings/firm_settings_screen.dart';
 import '../txns/txn_providers.dart';
 
 class MenuScreen extends ConsumerWidget {
@@ -62,14 +63,16 @@ class MenuScreen extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.settings_outlined),
               title: const Text('Firm settings'),
-              onTap: () {}, // wired up in a later milestone
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const FirmSettingsScreen()),
+              ),
             ),
           if (Permissions.has(me?.role, Permission.viewProfitReports))
             ListTile(
               leading: const Icon(Icons.bar_chart_outlined),
-              title: const Text('Receivables & Payables'),
+              title: const Text('Reports'),
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ReceivablesScreen()),
+                MaterialPageRoute(builder: (_) => const ReportsHubScreen()),
               ),
             ),
           const Divider(),

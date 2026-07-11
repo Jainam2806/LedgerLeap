@@ -44,10 +44,24 @@ final txnProvider = FutureProvider.family
   return ref.watch(txnRepoProvider).get(args.firmId, args.id);
 });
 
+/// All transactions (any type) for one party — feeds the party statement.
+final txnsByPartyProvider = StreamProvider.family
+    .autoDispose<List<Txn>, ({String firmId, String partyId})>((ref, args) {
+  return ref.watch(txnRepoProvider).watchByParty(args.firmId, args.partyId);
+});
+
 /// Next number for a document type in the current FY.
 final nextNumberProvider = FutureProvider.family
     .autoDispose<int, ({String firmId, TxnType type, String fy})>((ref, args) {
   return ref
       .watch(txnRepoProvider)
       .nextNumber(args.firmId, args.type, args.fy);
+});
+
+/// Every transaction (any type) within a date range — feeds the report
+/// engine from the Firestore local cache.
+final txnsInRangeProvider = StreamProvider.family
+    .autoDispose<List<Txn>, ({String firmId, DateTime from, DateTime to})>(
+        (ref, args) {
+  return ref.watch(txnRepoProvider).watchRange(args.firmId, args.from, args.to);
 });

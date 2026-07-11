@@ -129,21 +129,20 @@ firebase deploy --only firestore:rules,firestore:indexes --project ledgerleap-92
   transitively required `package:web ^1.0.0`, which conflicted with `printing
   5.13.2`'s requirement — bumping the *dependents* (not printing) resolved it.
 
-## Known issue (not yet fixed — low priority, Android is the release target)
+## Known issue (partially fixed at M9 — see below)
 
-`flutter build web --release` currently **fails to compile**:
-- `printing 5.13.2`'s web implementation uses `web.window['module'] = ...`
-  (`[]=` operator), incompatible with this `package:web` version's `Window` type
-- `archive 3.4.9` calls `UnmodifiableUint8ListView`/etc., which don't exist in this
-  Dart SDK's `dart:typed_data`
-
-Chrome was originally planned as the Firebase-connected dev/iteration target, but
-since `pdf`/`printing` are already pinned into the dependency graph, plain
-`flutter build web` breaks before the app even runs. If Chrome-based dev iteration
-is needed before M9 (PDF templates) lands, this needs a package-version fix first
-(candidates: bump `printing` past 5.15 once it no longer conflicts with
-`mobile_scanner`/`share_plus`, or bump `archive`). Not blocking — Android debug
-builds work today and are the actual release target.
+`flutter build web --release` originally failed to compile for two independent
+reasons:
+1. `archive 3.4.9`'s `UnmodifiableUint8ListView`/etc. calls — **fixed at M9** by
+   bumping `excel: ^4.0.6` (which no longer pins `archive` to exactly 3.4.9) plus
+   an explicit `archive: ^3.6.1` dependency. This also fixed `flutter test`, which
+   had started hitting the same compile error once `test/printing/` imported the
+   PDF template code.
+2. `printing 5.13.2`'s web implementation uses `web.window['module'] = ...`
+   (`[]=` operator), incompatible with this `package:web` version's `Window`
+   type — **still present**, not yet fixed. Re-check `flutter build web` after
+   any future `printing`/`web` version bump; Android remains the release target
+   so this isn't blocking.
 
 ## Milestone status
 
@@ -158,18 +157,33 @@ builds work today and are the actual release target.
 | M6 | TxnWriter + universal invoice form + sale invoice E2E | ✅ done — `InvoiceFormScreen` (party/item pickers, live GST computation via `GstEngine`, bill discount, place-of-supply override) wired to `TxnWriter`; list + detail screens with edit/delete |
 | M7 | All voucher types + conversions (UI) | ✅ done — `InvoiceFormScreen` is generic over every `hasLines` type (sale/purchase/CN/DN/quotation/proforma/challan/orders) via `TxnTypeConfig`; `conversionTargetOf()` + a `sourceTxn` param on the form implement quote/order/challan → invoice conversion (stamps `sourceTxnId`/`sourceTxnType` on the new doc and `convertedToTxnId` on the source) |
 | M8 | Payments/banking UI | ✅ done — Accounts CRUD (cash/bank), `PaymentFormScreen` (payment-in/out with FIFO-suggested allocation via `AllocationEngine`, manual override, cheque fields), Expense + Transfer forms, receivables/payables screens with per-party aging buckets (not due/1-30/31-60/61-90/90+) |
-| M9 | PDF templates, thermal printing | ⏳ not started |
-| M10 | Reports + GSTR exports | ⚠️ **engine done** (`ReportEngine` + `GstrEngine`, tested over a seeded fixture); receivables/payables **screens** now exist (built as part of M8) but the full report suite (P&L, day book, GSTR export UI) still has no screens |
+| M9 | PDF templates, thermal printing | ✅ done — `InvoiceRenderModel` (plain-Dart projection shared by every output format); Classic + Modern A4 templates via `templateRegistry` (adding more = implement `InvoicePdfTemplate`); thermal 58/80mm ESC/POS builder (`ThermalReceiptBuilder`) + Bluetooth printer service; share/preview/print bottom sheet wired into `TxnDetailScreen`; UPI QR embedded when the firm has a UPI ID; Firm Settings screen (template picker, logo upload+compress, UPI id, terms, round-off/composition toggles, thermal width) |
+| M10 | Reports + GSTR exports | ✅ done — Reports hub with Day book/P&L/Registers (tabbed, shared date-range picker), Party statement, Stock summary, Receivables/Payables (from M8), GST reports (B2B/B2CL/B2CS/CDNR/HSN/GSTR-3B tabs) with CSV export via `CsvExport` (writes temp file, opens share sheet) |
 | M11 | Dashboard + premium extras | ⏳ not started |
 | M12 | Android release APK | ⏳ not started (debug APK works; no signing config yet) |
 | M13 | Full test sweep + polish | ⏳ not started — widget/integration tests for the new UI are still outstanding (deferred here by design; existing coverage is unit/repo-level only) |
 
-**Test suite: 89 tests, all green** (`flutter test test/`) — unchanged by the M4-M8
-UI work above since none of it added new pure-Dart logic (widget tests are M13
-scope). Covers: GST engine golden cases, allocation engine, money/GSTIN/FY/
-number-to-words utils, txn-type config invariants, model map round-trips, TxnWriter
-lifecycle (fake_cloud_firestore), report engine + GSTR aggregation over a fixture
-dataset.
+**Test suite: 98 tests, all green** (`flutter test test/`). Covers: GST engine
+golden cases, allocation engine, money/GSTIN/FY/number-to-words utils, txn-type
+config invariants, model map round-trips, TxnWriter lifecycle
+(fake_cloud_firestore), report engine + GSTR aggregation over a fixture dataset,
+**PDF template golden renders** (`InvoiceRenderModel` field checks + both
+templates render without throwing, incl. composition-scheme and UPI-QR variants).
+
+**Fixed at M9 — also unblocked `flutter test`:** `archive 3.4.9` (pulled in
+transitively by `excel 4.0.3`) called `dart:typed_data` APIs incompatible with
+this SDK. Bumped `excel: ^4.0.6` (stops pinning `archive` to exactly 3.4.9) +
+added an explicit `archive: ^3.6.1` dependency. This was originally only known
+to break `flutter build web`, but started breaking `flutter test` too once
+`test/printing/` imported the PDF template code (same transitive chain). The
+`printing 5.13.2` web-only issue (`web.window['module'] = ...`) is separate and
+still unfixed — see the "Known issue" section above.
+
+**PDF design choice:** invoices render money as `Rs. 1,234.56` (plain ASCII),
+not the ₹ glyph — the `pdf` package's built-in Helvetica font has no Unicode
+support, and bundling a custom TTF for one glyph wasn't worth the added
+complexity/risk for this pass. `NumberToWords.amountInWords` already avoids the
+symbol. Swap in a bundled font later if the ₹ glyph is wanted.
 
 **Known UI-layer bug caught and fixed during M6:** `InvoiceFormScreen`/
 `PaymentFormScreen`/expense/transfer forms must generate a Firestore auto-ID

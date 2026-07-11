@@ -6,6 +6,8 @@ import '../../core/money/money.dart';
 import '../../data/providers.dart';
 import '../../domain/models/txn.dart';
 import '../../domain/models/txn_type.dart';
+import '../printing/share_print_sheet.dart';
+import '../txns/txn_providers.dart';
 import 'invoice_form/invoice_form_screen.dart';
 
 class TxnDetailScreen extends ConsumerWidget {
@@ -47,11 +49,20 @@ class TxnDetailScreen extends ConsumerWidget {
         txn.createdBy == ref.watch(authStateProvider).valueOrNull?.uid;
     final convertTarget = conversionTargetOf(txn.type);
     final canConvert = convertTarget != null && txn.convertedToTxnId.isEmpty;
+    final firmId = ref.watch(effectiveFirmIdProvider);
+    final firm = firmId == null ? null : ref.watch(firmProvider(firmId)).valueOrNull;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(txn.number),
         actions: [
+          if (config.hasLines && firm != null)
+            IconButton(
+              icon: const Icon(Icons.share_outlined),
+              tooltip: 'Share / print',
+              onPressed: () =>
+                  showSharePrintSheet(context, txn: txn, firm: firm),
+            ),
           if (canEdit)
             IconButton(
               icon: const Icon(Icons.edit_outlined),
