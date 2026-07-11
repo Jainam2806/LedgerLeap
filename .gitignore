@@ -45,3 +45,8 @@ app.*.map.json
 # scratch build logs
 build_log.txt
 web_build_log.txt
+
+# release signing secrets — never commit these
+/android/key.properties
+/android/app/*.jks
+/android/app/*.keystore

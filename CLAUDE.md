@@ -160,15 +160,34 @@ reasons:
 | M9 | PDF templates, thermal printing | ✅ done — `InvoiceRenderModel` (plain-Dart projection shared by every output format); Classic + Modern A4 templates via `templateRegistry` (adding more = implement `InvoicePdfTemplate`); thermal 58/80mm ESC/POS builder (`ThermalReceiptBuilder`) + Bluetooth printer service; share/preview/print bottom sheet wired into `TxnDetailScreen`; UPI QR embedded when the firm has a UPI ID; Firm Settings screen (template picker, logo upload+compress, UPI id, terms, round-off/composition toggles, thermal width) |
 | M10 | Reports + GSTR exports | ✅ done — Reports hub with Day book/P&L/Registers (tabbed, shared date-range picker), Party statement, Stock summary, Receivables/Payables (from M8), GST reports (B2B/B2CL/B2CS/CDNR/HSN/GSTR-3B tabs) with CSV export via `CsvExport` (writes temp file, opens share sheet) |
 | M11 | Dashboard + premium extras | ✅ done — Dashboard (fl_chart bar trend, MTD sales/purchase/profit, receivables/payables summary, low-stock list); POS quick-sale screen (`PosScreen`) with camera barcode scan (`mobile_scanner`) building a cart and checking out as a fully-paid walk-in sale; loyalty points earn/redeem wired into `InvoiceFormScreen` for new sale invoices only (see note below); recurring invoices (`RecurringInvoice` model + `recurringRunnerProvider`, an app-open fire-and-forget check that catches up missed runs, capped at 24/session); WhatsApp payment reminders + "Make recurring" from `TxnDetailScreen`; JSON backup/restore (`BackupScreen`) across every firm-scoped collection |
-| M12 | Android release APK | ⏳ not started (debug APK works; no signing config yet) |
-| M13 | Full test sweep + polish | ⏳ not started — widget/integration tests for the new UI are still outstanding (deferred here by design; existing coverage is unit/repo-level only) |
+| M12 | Android release APK | ✅ done — real release keystore generated (`android/app/ledgerleap-release.jks`, **not committed**, `CN=LedgerLeap`, valid to 2053); `android/key.properties` (**not committed**, gitignored) wires signing into `build.gradle` with a debug-signing fallback if the file is absent; `flutter build apk --release --split-per-abi` produces signed arm64-v8a/armeabi-v7a/x86_64 APKs, signature verified via `keytool -printcert -jarfile`. R8 minification left **off** (see note below) with `proguard-rules.pro` prepared for later. |
+| M13 | Full test sweep + polish | ⚠️ in progress — widget tests added for `PartyFormScreen` (GSTIN validation) and `InvoiceFormScreen` (live GST computation end-to-end: party+item pickers → totals card matches `GstEngine` exactly). Manual test checklist and further widget coverage still outstanding. |
 
-**Test suite: 98 tests, all green** (`flutter test test/`). Covers: GST engine
+**Test suite: 102 tests, all green** (`flutter test test/`). Covers: GST engine
 golden cases, allocation engine, money/GSTIN/FY/number-to-words utils, txn-type
 config invariants, model map round-trips, TxnWriter lifecycle
 (fake_cloud_firestore), report engine + GSTR aggregation over a fixture dataset,
-**PDF template golden renders** (`InvoiceRenderModel` field checks + both
-templates render without throwing, incl. composition-scheme and UPI-QR variants).
+PDF template golden renders (`InvoiceRenderModel` field checks + both templates
+render without throwing, incl. composition-scheme and UPI-QR variants), and
+**widget tests** (`test/widget/`) for party-form validation and the invoice
+form's live GST wiring.
+
+**M12 signing artifacts are gitignored on purpose** (`android/key.properties`,
+`android/app/*.jks`) — they exist only on this machine. A fresh checkout on
+another machine will build a **debug-signed** release APK (the `build.gradle`
+fallback) until a new keystore + `key.properties` are created there; **do not
+regenerate a new keystore for this app** without confirming with the user
+first, since a changed signing key breaks upgrades for anyone who already
+installed a build signed with the original one.
+
+**R8/minification is deliberately OFF** for the release build
+(`minifyEnabled false` in `android/app/build.gradle`) — no physical device or
+emulator was available in this session to verify runtime behavior after
+obfuscation (Firebase Auth/Firestore reflection, mobile_scanner/ML Kit, etc.
+are exactly the kind of thing R8 can silently break). `proguard-rules.pro` has
+conservative keep rules ready; flip `minifyEnabled`/`shrinkResources` to `true`
+only after installing the resulting APK on a real device and running the full
+manual test checklist.
 
 **Fixed at M9 — also unblocked `flutter test`:** `archive 3.4.9` (pulled in
 transitively by `excel 4.0.3`) called `dart:typed_data` APIs incompatible with
