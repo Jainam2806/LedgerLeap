@@ -61,7 +61,9 @@ class _CreateFirmScreenState extends ConsumerState<CreateFirmScreen> {
       ref.read(activeFirmIdProvider.notifier).state = firmId;
       if (mounted) context.go('/dashboard');
     } catch (e) {
-      setState(() => _error = 'Could not create the firm. Please try again.');
+      if (mounted) {
+        setState(() => _error = 'Could not create the firm. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

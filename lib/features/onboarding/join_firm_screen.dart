@@ -42,7 +42,9 @@ class _JoinFirmScreenState extends ConsumerState<JoinFirmScreen> {
       ref.read(activeFirmIdProvider.notifier).state = firmId;
       if (mounted) context.go('/dashboard');
     } catch (e) {
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) {
+        setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

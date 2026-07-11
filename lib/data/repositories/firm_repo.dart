@@ -2,17 +2,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/models/firm.dart';
 import '../firestore_paths.dart';
+import '../firestore_retry.dart';
 
 class FirmRepo {
   FirmRepo(this._db);
 
   final FirebaseFirestore _db;
 
-  Stream<Firm?> watch(String firmId) =>
+  Stream<Firm?> watch(String firmId) => withPermissionRetry(() =>
       _db.doc(FsPaths.firm(firmId)).snapshots().map((snap) {
         if (!snap.exists) return null;
         return Firm.fromMap(snap.id, snap.data()!);
-      });
+      }));
 
   Future<Firm?> get(String firmId) async {
     final snap = await _db.doc(FsPaths.firm(firmId)).get();
@@ -51,6 +52,13 @@ class FirmRepo {
       SetOptions(merge: true),
     );
     await batch.commit();
+    // The membership doc just written is what every firm-scoped security
+    // rule's isMember() check reads via get()/exists() — that check can
+    // briefly lag behind the write (see firestore_retry.dart). Block here,
+    // with a server-forced read-retry loop, until the doc is confirmed
+    // visible server-side, so the caller's very first navigation into
+    // firm-scoped screens doesn't race it.
+    await awaitDocVisibleOnServer(_db.doc(FsPaths.member(firmRef.id, uid)));
     return firmRef.id;
   }
 
@@ -60,12 +68,12 @@ class FirmRepo {
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-  Stream<List<Member>> watchMembers(String firmId) => _db
+  Stream<List<Member>> watchMembers(String firmId) => withPermissionRetry(() => _db
       .collection(FsPaths.members(firmId))
       .snapshots()
       .map((snap) => snap.docs
           .map((d) => Member.fromMap(d.id, d.data()))
-          .toList());
+          .toList()));
 
   Future<Member?> getMember(String firmId, String uid) async {
     final snap = await _db.doc(FsPaths.member(firmId, uid)).get();

@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/models/txn.dart';
 import '../../domain/models/txn_type.dart';
 import '../firestore_paths.dart';
+import '../firestore_retry.dart';
 
 /// Read-side queries for transactions. All writes go through TxnWriter.
 class TxnRepo {
@@ -13,30 +14,31 @@ class TxnRepo {
   CollectionReference<Map<String, dynamic>> _col(String firmId) =>
       _db.collection(FsPaths.txns(firmId));
 
-  Stream<List<Txn>> watchByType(String firmId, TxnType type) => _col(firmId)
-      .where('type', isEqualTo: type.id)
-      .where('isDeleted', isEqualTo: false)
-      .snapshots()
-      .map(_toSortedList);
+  Stream<List<Txn>> watchByType(String firmId, TxnType type) =>
+      withPermissionRetry(() => _col(firmId)
+          .where('type', isEqualTo: type.id)
+          .where('isDeleted', isEqualTo: false)
+          .snapshots()
+          .map(_toSortedList));
 
   Stream<List<Txn>> watchByParty(String firmId, String partyId) =>
-      _col(firmId)
+      withPermissionRetry(() => _col(firmId)
           .where('partyId', isEqualTo: partyId)
           .where('isDeleted', isEqualTo: false)
           .snapshots()
-          .map(_toSortedList);
+          .map(_toSortedList));
 
   /// All transactions within [from, to] (inclusive), any type — feeds the
   /// report engine from the local cache.
   Stream<List<Txn>> watchRange(String firmId, DateTime from, DateTime to) =>
-      _col(firmId)
+      withPermissionRetry(() => _col(firmId)
           .where('date',
               isGreaterThanOrEqualTo: from.millisecondsSinceEpoch)
           .where('date', isLessThanOrEqualTo: to.millisecondsSinceEpoch)
           .snapshots()
           .map((snap) => _toSortedList(snap)
               .where((t) => !t.isDeleted)
-              .toList());
+              .toList()));
 
   Future<Txn?> get(String firmId, String id) async {
     final snap = await _db.doc(FsPaths.txn(firmId, id)).get();

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/models/party.dart';
 import '../firestore_paths.dart';
+import '../firestore_retry.dart';
 
 class PartyRepo {
   PartyRepo(this._db);
@@ -11,13 +12,13 @@ class PartyRepo {
   CollectionReference<Map<String, dynamic>> _col(String firmId) =>
       _db.collection(FsPaths.parties(firmId));
 
-  Stream<List<Party>> watchAll(String firmId) => _col(firmId)
+  Stream<List<Party>> watchAll(String firmId) => withPermissionRetry(() => _col(firmId)
       .where('isDeleted', isEqualTo: false)
       .snapshots()
       .map((snap) => snap.docs
           .map((d) => Party.fromMap(d.id, d.data()))
           .toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())));
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()))));
 
   Future<Party?> get(String firmId, String id) async {
     final snap = await _db.doc(FsPaths.party(firmId, id)).get();

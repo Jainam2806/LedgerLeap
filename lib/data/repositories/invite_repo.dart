@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/models/firm.dart';
 import '../firestore_paths.dart';
+import '../firestore_retry.dart';
 
 class InviteRepo {
   InviteRepo(this._db);
@@ -83,6 +84,11 @@ class InviteRepo {
     );
     batch.update(ref, {'status': 'used', 'usedBy': uid});
     await batch.commit();
+    // Same race as FirmRepo.create(): block on a server-forced read of the
+    // membership doc just written, so the caller's navigation into
+    // firm-scoped screens doesn't get ahead of the isMember() rule check
+    // seeing it. See firestore_retry.dart for the full explanation.
+    await awaitDocVisibleOnServer(_db.doc(FsPaths.member(firmId, uid)));
     return firmId;
   }
 }

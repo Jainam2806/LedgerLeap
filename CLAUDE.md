@@ -147,6 +147,53 @@ reasons:
    any future `printing`/`web` version bump; Android remains the release target
    so this isn't blocking.
 
+## Fixed: Firestore listener permission-denied race (post-M13, on-device testing)
+
+Discovered during physical-device testing: right after `FirmRepo.create()` /
+`InviteRepo.redeem()` batch-writes a new `members/{uid}` doc, the very first
+`StreamProvider` listener opened against firm-scoped data (parties/items/txns/
+the firm doc itself) can get rejected with `PERMISSION_DENIED` — Firestore's
+security-rules engine evaluates the `isMember(firmId)` `get()`/`exists()`
+check with weaker consistency guarantees than normal document reads, so it can
+briefly lag the just-committed write. Firebase's own docs call this out
+explicitly and say to retry. The Firestore client SDK treats a rules
+rejection on a `Listen` stream as **terminal** — it won't retry that listener
+itself — so before this fix, the affected screen (typically Dashboard, right
+after firm creation) stayed broken for the rest of the app session; only a
+full `force-stop` + relaunch (a fresh listener, by then evaluated against
+settled data) recovered it.
+
+Fixed with two layers, in `lib/data/firestore_retry.dart`:
+1. **`awaitDocVisibleOnServer()`** — after the batch commits in
+   `FirmRepo.create()` / `InviteRepo.redeem()`, poll the just-written member
+   doc with server-forced reads (`GetOptions(source: Source.server)`, not the
+   local cache) before returning, so the caller's navigation into firm-scoped
+   screens doesn't race the write in the common case.
+2. **`withPermissionRetry()`** — wraps every firm-scoped repo's `.snapshots()`
+   stream (`PartyRepo`, `ItemRepo`, `AccountRepo`, `FirmRepo.watch`/
+   `watchMembers`, `TxnRepo`'s three watch methods, `RecurringRepo.watchAll`).
+   On `permission-denied` it discards the failed listener and opens a brand
+   new one after a short exponential backoff (up to 6 attempts), instead of
+   surfacing a terminal error. This is the backstop for whatever layer 1
+   doesn't catch — confirmed still necessary on-device: creating a firm still
+   occasionally logs one `PERMISSION_DENIED` on the `firms/{firmId}` listener,
+   but the dashboard now self-heals within ~1-2s with no user-visible error,
+   instead of staying broken until a restart.
+
+Fixing this also surfaced a **latent bug**: `CreateFirmScreen`/`JoinFirmScreen`
+called `setState()` in their `catch` block's error handler without a
+`mounted` guard (unlike the `finally` block right below it, which already had
+one). Adding the server-verification await in step 1 widened the window for
+this to fire in practice (`go_router`'s redirect can dispose the screen while
+the awaited call is still pending), throwing `setState() called after
+dispose()`. Fixed by guarding that `setState()` with `if (mounted)` in both
+screens, matching the existing `finally` block's pattern.
+
+Unit tests in `test/data/firestore_retry_test.dart` cover: retry-then-succeed,
+immediate passthrough of non-`permission-denied` errors, giving up after
+`maxAttempts`, resetting the retry budget after an intervening success, and
+not re-opening the stream after the subscription is cancelled.
+
 ## Milestone status
 
 | # | Milestone | Status |
@@ -166,14 +213,16 @@ reasons:
 | M12 | Android release APK | ✅ done — real release keystore generated (`android/app/ledgerleap-release.jks`, **not committed**, `CN=LedgerLeap`, valid to 2053); `android/key.properties` (**not committed**, gitignored) wires signing into `build.gradle` with a debug-signing fallback if the file is absent; `flutter build apk --release --split-per-abi` produces signed arm64-v8a/armeabi-v7a/x86_64 APKs, signature verified via `keytool -printcert -jarfile`. R8 minification left **off** (see note below) with `proguard-rules.pro` prepared for later. |
 | M13 | Full test sweep + polish | ✅ done — widget tests for `PartyFormScreen` (name/GSTIN validation, state auto-fill), `ItemFormScreen` (validation), and `InvoiceFormScreen` (live GST computation end-to-end: party+item pickers → totals card matches `GstEngine` exactly); `docs/manual_test_checklist.md` covers everything automated tests can't (hardware — thermal printer, camera scan; multi-device sync timing; end-to-end judgment calls); `flutter analyze` clean and full suite green as the closing state. Integration tests (`integration_test/`) were **not** added — no device/emulator was available in this session to run them; the manual checklist substitutes for that coverage until one is. |
 
-**Test suite: 103 tests, all green** (`flutter test test/`). Covers: GST engine
+**Test suite: 108 tests, all green** (`flutter test test/`). Covers: GST engine
 golden cases, allocation engine, money/GSTIN/FY/number-to-words utils, txn-type
 config invariants, model map round-trips, TxnWriter lifecycle
 (fake_cloud_firestore), report engine + GSTR aggregation over a fixture dataset,
 PDF template golden renders (`InvoiceRenderModel` field checks + both templates
-render without throwing, incl. composition-scheme and UPI-QR variants), and
+render without throwing, incl. composition-scheme and UPI-QR variants),
 **widget tests** (`test/widget/`) for party-form validation and the invoice
-form's live GST wiring.
+form's live GST wiring, and the `withPermissionRetry` Firestore listener retry
+wrapper (`test/data/firestore_retry_test.dart` — see the race-condition fix
+section above).
 
 **M12 signing artifacts are gitignored on purpose** (`android/key.properties`,
 `android/app/*.jks`) — they exist only on this machine. A fresh checkout on

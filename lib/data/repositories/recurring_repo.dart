@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/models/recurring.dart';
 import '../firestore_paths.dart';
+import '../firestore_retry.dart';
 
 class RecurringRepo {
   RecurringRepo(this._db);
@@ -12,10 +13,10 @@ class RecurringRepo {
       _db.collection(FsPaths.recurring(firmId));
 
   Stream<List<RecurringInvoice>> watchAll(String firmId) =>
-      _col(firmId).snapshots().map((snap) => snap.docs
+      withPermissionRetry(() => _col(firmId).snapshots().map((snap) => snap.docs
           .map((d) => RecurringInvoice.fromMap(d.id, d.data()))
           .toList()
-        ..sort((a, b) => a.nextRunDate.compareTo(b.nextRunDate)));
+        ..sort((a, b) => a.nextRunDate.compareTo(b.nextRunDate))));
 
   Future<List<RecurringInvoice>> due(String firmId, DateTime asOf) async {
     final snap = await _col(firmId)

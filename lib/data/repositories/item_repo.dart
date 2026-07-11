@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/models/item.dart';
 import '../firestore_paths.dart';
+import '../firestore_retry.dart';
 
 class ItemRepo {
   ItemRepo(this._db);
@@ -11,13 +12,13 @@ class ItemRepo {
   CollectionReference<Map<String, dynamic>> _col(String firmId) =>
       _db.collection(FsPaths.items(firmId));
 
-  Stream<List<Item>> watchAll(String firmId) => _col(firmId)
+  Stream<List<Item>> watchAll(String firmId) => withPermissionRetry(() => _col(firmId)
       .where('isDeleted', isEqualTo: false)
       .snapshots()
       .map((snap) => snap.docs
           .map((d) => Item.fromMap(d.id, d.data()))
           .toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())));
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()))));
 
   Future<Item?> get(String firmId, String id) async {
     final snap = await _db.doc(FsPaths.item(firmId, id)).get();
